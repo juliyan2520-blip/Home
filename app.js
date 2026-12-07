@@ -556,7 +556,7 @@ function viewConst() {
   const fold = p => p ? `<details class="fold"><summary>${esc(p.title)}</summary>${constHTML(p.body)}</details>` : "";
   const body = doc
     ? [pre, ...arts, pms, tjp, ...others].map(full).join("")
-    : (pms ? `<div class="hero"><span class="hand">${esc(pms.title)}</span><p>${esc(pms.body)}</p></div>` : "") +
+    : (pms ? `<section class="pms">${full(pms)}</section>` : "") +   // plain, like every other part (no blue card)
       `<p class="muted" style="margin:18px 0 6px">Tap a part to open it</p>` + [pre, ...arts, tjp, ...others].map(fold).join("");
   app.innerHTML = `
     <div class="bar">${APP === "jc" ? `<span style="width:8px"></span>` : `<a class="icon" href="#home" aria-label="Home">${I.back}</a>`}<h2>Juliyan Constitution</h2><button class="icon" id="ce" aria-label="Edit">${I.edit}</button></div>

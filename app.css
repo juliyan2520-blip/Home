@@ -89,6 +89,7 @@ h2{font:800 22px/1.15 var(--f);margin:0}
 .tile.slim{height:auto;flex-direction:row;align-items:center;justify-content:flex-start;gap:14px;padding:14px 16px}
 .const .hero+p{margin-top:18px}
 .const h3{font:800 21px/1.2 var(--f);margin:34px 0 12px}
+.const .pms h3{margin-top:4px}
 /* constitution text: half a line between paragraphs, a full line before a new section, titles sit on their text */
 .ctext{font-size:16px;line-height:1.6}
 .ctext .cp{margin:0 0 .8em}
