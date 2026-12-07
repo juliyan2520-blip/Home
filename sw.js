@@ -1,9 +1,9 @@
-﻿// Network first, cache as fallback, so the app opens with no internet and updates when online.
+// Network first, cache as fallback, so the app opens with no internet and updates when online.
 // The Firebase library files are versioned and never change, so they're kept cache-first.
 // Online, each app (Juliyan HQ /Home/, JC /JC/, Calendar /Calendar/) gets its own copy of this worker:
 // publish_home.py swaps the two lines below. All three share one site, so each one only ever
 // deletes its OWN old caches (same name before the "-"), never another app's.
-const C = "home-v5";
+const C = "home-v6";
 const SHELL = ["./", "index.html", "app.js", "app.css", "figs.js", "firebase-config.js", "manifest.webmanifest", "icon-192.png", "img/oldyoung.jpg"];
 const KIND = C.split("-")[0] + "-";
 self.addEventListener("install", e => {
@@ -23,6 +23,7 @@ self.addEventListener("fetch", e => {
     return;
   }
   if (u.origin !== location.origin || u.pathname.endsWith("seed.json")) return;
-  e.respondWith(fetch(e.request).then(r => { const copy = r.clone(); caches.open(C).then(c => c.put(e.request, copy)); return r; })
+  // cache: "no-cache" = always ask the server if there's a newer file (GitHub would otherwise let the phone reuse an old one for 10 min).
+  e.respondWith(fetch(e.request, { cache: "no-cache" }).then(r => { const copy = r.clone(); caches.open(C).then(c => c.put(e.request, copy)); return r; })
     .catch(() => caches.match(e.request, { ignoreSearch: true, cacheName: C }).then(r => r || caches.match(new URL("index.html", self.registration.scope).href, { cacheName: C }))));
 });
