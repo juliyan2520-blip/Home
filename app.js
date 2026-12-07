@@ -557,7 +557,7 @@ function viewConst() {
   const body = doc
     ? [pre, ...arts, pms, tjp, ...others].map(full).join("")
     : (pms ? `<section class="pms">${full(pms)}</section>` : "") +   // plain, like every other part (no blue card)
-      `<p class="muted" style="margin:18px 0 6px">Tap a part to open it</p>` + [pre, ...arts, tjp, ...others].map(fold).join("");
+      `<div style="height:14px"></div>` + [pre, ...arts, tjp, ...others].map(fold).join("");
   app.innerHTML = `
     <div class="bar">${APP === "jc" ? `<span style="width:8px"></span>` : `<a class="icon" href="#home" aria-label="Home">${I.back}</a>`}<h2>Juliyan Constitution</h2><button class="icon" id="ce" aria-label="Edit">${I.edit}</button></div>
     <div class="const">${body || `<p class="empty">No parts yet. Tap the pencil to write them.</p>`}</div>
