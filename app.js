@@ -84,6 +84,7 @@ const SYNC = {
         this.user = u; this.on = !!u; this.state = u ? "in" : "out";
         this.unsub.forEach(f => f()); this.unsub = []; this.first = {};
         if (u) for (const s of ["folders", "notes"]) this.unsub.push(this.col(s).onSnapshot(snap => this.merge(s, snap), e => this.fail(e)));
+        CAL.stop(); if (u && APP === "home") CAL.start();
         refresh();
       });
     } catch (e) { this.fail(e); }
@@ -129,6 +130,42 @@ const SYNC = {
     }
     if (changed) refresh();
   },
+};
+// ---------------- live calendar line on the HQ Calendar tile ----------------
+// Reads the SAME calendar the Calendar app edits (users/<uid>/cal_config + cal_days), live: change a block
+// in the Calendar app and this line updates. Same rule as the Calendar app: a day's own blocks, else its day type's.
+const CAL = {
+  cfg: null, day: null, key: "", subs: [], timer: 0,
+  ymd(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; },
+  start() {
+    this.subs.push(SYNC.fs.doc(`users/${SYNC.user.uid}/cal_config/main`).onSnapshot(d => { this.cfg = d.exists ? d.data() : null; this.draw(); }, () => {}));
+    this.watchDay();
+    this.timer = setInterval(() => { this.watchDay(); this.draw(); }, 30000);
+  },
+  watchDay() {
+    const k = this.ymd(new Date()); if (k === this.key) return;
+    if (this.daySub) this.daySub();
+    this.key = k; this.day = null;
+    this.daySub = SYNC.fs.doc(`users/${SYNC.user.uid}/cal_days/${k}`).onSnapshot(d => { this.day = d.exists ? d.data() : null; this.draw(); }, () => {});
+  },
+  stop() { this.subs.forEach(f => f()); this.subs = []; if (this.daySub) this.daySub(); this.daySub = null; this.key = ""; clearInterval(this.timer); this.cfg = this.day = null; },
+  line() {
+    if (!this.cfg) return "";
+    const min = t => { const [h, m] = String(t).split(":").map(Number); return h * 60 + (m || 0); };
+    let blocks = this.day && this.day.blocks;
+    if (!blocks) {
+      const id = (this.day && this.day.dayType) || (this.cfg.week || [])[(new Date().getDay() + 6) % 7];
+      blocks = ((this.cfg.dayTypes || []).find(t => t.id === id) || {}).blocks || [];
+    }
+    const n = new Date(), now = n.getHours() * 60 + n.getMinutes();
+    const bs = [...blocks].sort((a, b) => min(a.start) - min(b.start));
+    const cur = bs.filter(b => min(b.start) <= now && now < min(b.end)).pop();
+    const next = bs.find(b => min(b.start) > now);
+    if (cur) return `Now: ${cur.title} · until ${cur.end}` + (next ? ` · then ${next.title}` : "");
+    if (next) return `Next: ${next.title} at ${next.start}`;
+    return bs.length ? "Nothing left today" : "";
+  },
+  draw() { const el = document.getElementById("calnow"); if (el) el.textContent = this.line() || "Day · priorities · stats"; },
 };
 // Re-draw after a cloud change, but never under your fingers while you're typing a note.
 function refresh() { if (!/^#(note|build)\//.test(location.hash)) render(); }
@@ -181,7 +218,7 @@ function viewHome() {
     <span class="hand">${days[d.getDay()]}, ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}</span>
     <h1>Hey Juliyan</h1>
     <div class="grid">
-      <a class="tile wide" href="${LINKS.calendar}">${I.cal}<span><b>Calendar</b><small>Day · priorities · stats</small></span></a>
+      <a class="tile wide" href="${LINKS.calendar}">${I.cal}<span><b>Calendar</b><small id="calnow">${esc(CAL.line() || "Day · priorities · stats")}</small></span></a>
       <a class="tile" href="#folder/make">${I.video}<span><b>Making a video</b><small>Idea · title · thumbnail · edit</small></span></a>
       <a class="tile" href="#folder/ideas">${I.bulb}<span><b>Video ideas</b><small>${n("ideas")} ideas · newest first</small></span></a>
       <a class="tile" href="#folder/mynotes">${I.note}<span><b>Notes</b><small>${live().length} notes · ${S.folders.length} folders</small></span></a>
