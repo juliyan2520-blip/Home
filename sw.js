@@ -1,12 +1,20 @@
 ﻿// Network first, cache as fallback, so the app opens with no internet and updates when online.
 // The Firebase library files are versioned and never change, so they're kept cache-first.
-// One worker serves all three apps: Home (./), JC (jc/) and Calendar (calendar/).
-const C = "home-v4";
-const SHELL = ["./", "index.html", "app.js", "app.css", "figs.js", "firebase-config.js", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png", "img/oldyoung.jpg",
-  "jc/", "jc/index.html", "jc/manifest.webmanifest", "jc/icon-192.png",
-  "calendar/", "calendar/index.html", "cal-shim.js", "calendar/manifest.webmanifest", "calendar/icon-192.png"];
-self.addEventListener("install", e => { e.waitUntil(caches.open(C).then(c => c.addAll(SHELL)).catch(() => {})); self.skipWaiting(); });
-self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k))))); self.clients.claim(); });
+// Online, each app (Juliyan HQ /Home/, JC /JC/, Calendar /Calendar/) gets its own copy of this worker:
+// publish_home.py swaps the two lines below. All three share one site, so each one only ever
+// deletes its OWN old caches (same name before the "-"), never another app's.
+const C = "home-v5";
+const SHELL = ["./", "index.html", "app.js", "app.css", "figs.js", "firebase-config.js", "manifest.webmanifest", "icon-192.png", "img/oldyoung.jpg"];
+const KIND = C.split("-")[0] + "-";
+self.addEventListener("install", e => {
+  // One by one, so a single missing file can't stop everything else from being saved for offline.
+  e.waitUntil(caches.open(C).then(c => Promise.all(SHELL.map(f => c.add(f).catch(() => {})))));
+  self.skipWaiting();
+});
+self.addEventListener("activate", e => {
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith(KIND) && k !== C).map(k => caches.delete(k)))));
+  self.clients.claim();
+});
 self.addEventListener("fetch", e => {
   const u = new URL(e.request.url);
   if (e.request.method !== "GET") return;
@@ -16,5 +24,5 @@ self.addEventListener("fetch", e => {
   }
   if (u.origin !== location.origin || u.pathname.endsWith("seed.json")) return;
   e.respondWith(fetch(e.request).then(r => { const copy = r.clone(); caches.open(C).then(c => c.put(e.request, copy)); return r; })
-    .catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match(e.request.mode === "navigate" ? new URL("index.html", e.request.url).href : "index.html"))));
+    .catch(() => caches.match(e.request, { ignoreSearch: true, cacheName: C }).then(r => r || caches.match(new URL("index.html", self.registration.scope).href, { cacheName: C }))));
 });

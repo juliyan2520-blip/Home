@@ -3,7 +3,8 @@
 {
 const LINKS = {
   // Old Claude calendar (stays running until you've checked the new one): https://claude.ai/artifact/G4wQQcy6rksTMkYQ7b3fxx
-  calendar: "calendar/",
+  // Online each app has its own address (/Home/, /JC/, /Calendar/) so the phone can install all three.
+  calendar: location.hostname.endsWith("github.io") ? "/Calendar/" : "calendar/",
   reproom: "https://juliyan2520-blip.github.io/RepRoom/",
 };
 const COLORS = ["", "#FFD6D6", "#FFE3C2", "#FFF2A8", "#E6F5B5", "#C9F0CF", "#BFEDE6", "#C7E9FB", "#CFE0FF", "#DCD3FF", "#EFD3FA", "#FFD3EA", "#E5DED3"];
@@ -11,7 +12,8 @@ const STRIP = ["", "#E5484D", "#F08C2E", "#E0B400", "#8BBF2A", "#2FA84F", "#16A3
 const JOBS = [["P2","Idea"],["P3","Title"],["P4","Thumbnail"],["P5","Script"],["P6","Intro"],["P9","Edit"],["P10","Upload"],["P0","Core rules"]];
 // Which app this page is: the Home app, or JC (the constitution on its own, in /jc/).
 const APP = document.documentElement.dataset.app || "home";
-const BASE = APP === "home" ? "" : "../";
+// Where the shared files are: "" online (each app has its own copy), "../" for jc/ on the laptop.
+const BASE = document.documentElement.dataset.base ?? (APP === "home" ? "" : "../");
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const I = {
