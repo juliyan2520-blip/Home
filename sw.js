@@ -8,7 +8,7 @@ const SHELL = ["./", "index.html", "app.js", "app.css", "figs.js", "firebase-con
 const KIND = C.split("-")[0] + "-";
 self.addEventListener("install", e => {
   // One by one, so a single missing file can't stop everything else from being saved for offline.
-  e.waitUntil(caches.open(C).then(c => Promise.all(SHELL.map(f => c.add(f).catch(() => {})))));
+  e.waitUntil(caches.open(C).then(c => Promise.all(SHELL.map(f => c.add(new Request(f, { cache: "reload" })).catch(() => {})))));
   self.skipWaiting();
 });
 self.addEventListener("activate", e => {
