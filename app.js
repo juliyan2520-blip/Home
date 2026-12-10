@@ -40,6 +40,7 @@ const I = {
   scroll:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h11a2 2 0 0 1 2 2v2h-4"/><path d="M16 7v12a2 2 0 0 1-4 0v-1H4v1a2 2 0 0 0 2 2h8"/><path d="M7 3a2 2 0 0 0-2 2v13"/><path d="M9 8h4M9 12h4"/></svg>',
   shelf:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16M6 20V5h3v15M11 20V8h3v12M16 20l-1-11 3-.5 2 11"/></svg>',
   shield:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>',
+  target:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/></svg>',
   search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>',
 };
 
@@ -219,6 +220,7 @@ function viewHome() {
     <h1>Hey Juliyan</h1>
     <div class="grid">
       <a class="tile wide" href="${LINKS.calendar}">${I.cal}<span><b>Calendar</b><small id="calnow">${esc(CAL.line() || "Day · priorities · stats")}</small></span></a>
+      <a class="tile wide blue" href="#niche">${I.target}<span><b>My niche</b><small>What I do · what goes inside · who I am on camera</small></span></a>
       <a class="tile" href="#folder/make">${I.video}<span><b>Making a video</b><small>Idea · title · thumbnail · edit</small></span></a>
       <a class="tile" href="#folder/ideas">${I.bulb}<span><b>Video ideas</b><small>${n("ideas")} ideas · newest first</small></span></a>
       <a class="tile" href="#folder/mynotes">${I.note}<span><b>Notes</b><small>${live().length} notes · ${S.folders.length} folders</small></span></a>
@@ -451,7 +453,7 @@ function viewNote(id) {
   if (!n) return go(APP === "jc" ? "const" : "home");
   S.folder = n.folder;
   if (n.folder === "books" && S.editBook !== n.id && !n.deleted) return viewBook(n);
-  const back = n.deleted ? "#folder/_bin" : APP === "jc" ? "#const" : n.folder === "books" ? `#note/${n.id}` : `#folder/${n.folder}`;
+  const back = n.deleted ? "#folder/_bin" : APP === "jc" ? "#const" : n.id === NICHE_ID ? "#niche" : n.folder === "books" ? `#note/${n.id}` : `#folder/${n.folder}`;
   app.innerHTML = `
     <div class="bar"><a class="icon" href="${back}" id="bk" aria-label="Back">${I.back}</a><h2 style="font-size:15px;font-weight:600">${esc(folderName(n.folder))}</h2>
       <button class="icon" id="st" aria-label="Star" style="color:${n.star ? "#E0A100" : "inherit"}">${n.star ? I.star : I.starO}</button><button class="icon" id="mn" aria-label="More">${I.dots}</button></div>
@@ -569,6 +571,42 @@ function viewConst() {
     $("sheet").querySelectorAll("[data-n]").forEach(b => b.onclick = () => { closeAll(); go("note/" + b.dataset.n); });
   };
 }
+// My niche: one page that says what the channel is. It's a normal note (id "niche", in Making a video),
+// so it syncs and can be edited with the pencil. First time only, it starts from the text below.
+// updated:1 = older than any real copy, so a cloud version he has edited always wins over this default.
+const NICHE_ID = "niche";
+const NICHE_TEXT = `I do physical self-improvement on camera, and I put what I'm into at the time inside it.
+
+## What I do
+- Me doing something on camera, not teaching it. "I tried..."
+- Physical self-improvement: face, body, food, looks, health. That's what I know best.
+
+## What goes inside
+- Whatever I'm most excited about right now. Right now: books like The 7 Habits of Highly Effective People and biographies of successful people.
+- It changes with me. When I'm into something new, the new thing goes in.
+
+## Who I am on camera
+- **Humor and authenticity.** These are the main things.
+- Deeper personal reasoning. (optional)
+- Passionate and excited about what I'm making, and you can see it on camera.
+
+## The formula
+> What I know most × what I'm most excited about right now.
+
+## Why
+Viewers aren't stupid. They can tell a video made only for views from one the creator actually cares about. The packaging follows what works; the content is me.`;
+async function viewNiche() {
+  let n = S.notes.find(x => x.id === NICHE_ID);
+  if (!n) {
+    n = { id: NICHE_ID, folder: "make", title: "My niche", body: NICHE_TEXT, order: -1, created: Date.now(), updated: 1 };
+    S.notes.push(n); await put("notes", n); SYNC.push("notes", n);
+  }
+  if (n.deleted) { n.deleted = false; await saveNote(n); }
+  app.innerHTML = `
+    <div class="bar"><a class="icon" href="#home" aria-label="Home">${I.back}</a><h2>My niche</h2><button class="icon" id="ne" aria-label="Edit">${I.edit}</button></div>
+    <div class="prose niche">${md(n.body)}</div>`;
+  $("ne").onclick = () => go("note/" + NICHE_ID);
+}
 function download(name, text, type) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name;
@@ -631,6 +669,7 @@ function render() {
   else if (v === "build") viewBuild(arg);
   else if (v === "note") viewNote(arg);
   else if (v === "const") viewConst();
+  else if (v === "niche") viewNiche();
   else if (v === "data") viewData();
   else viewHome();
 }
