@@ -453,7 +453,7 @@ function viewNote(id) {
   if (!n) return go(APP === "jc" ? "const" : "home");
   S.folder = n.folder;
   if (n.folder === "books" && S.editBook !== n.id && !n.deleted) return viewBook(n);
-  const back = n.deleted ? "#folder/_bin" : APP === "jc" ? "#const" : n.id === NICHE_ID ? "#niche" : n.folder === "books" ? `#note/${n.id}` : `#folder/${n.folder}`;
+  const back = n.deleted ? "#folder/_bin" : n.folder === "const" ? constBack(n) : APP === "jc" ? "#const" : n.id === NICHE_ID ? "#niche" : n.folder === "books" ? `#note/${n.id}` : `#folder/${n.folder}`;
   app.innerHTML = `
     <div class="bar"><a class="icon" href="${back}" id="bk" aria-label="Back">${I.back}</a><h2 style="font-size:15px;font-weight:600">${esc(folderName(n.folder))}</h2>
       <button class="icon" id="st" aria-label="Star" style="color:${n.star ? "#E0A100" : "inherit"}">${n.star ? I.star : I.starO}</button><button class="icon" id="mn" aria-label="More">${I.dots}</button></div>
@@ -547,29 +547,59 @@ function constHTML(t) {
 }
 
 // Constitution: layout C (mission on top, parts fold open) with a button to read it as one document (layout A).
-function viewConst() {
+// The const folder holds three separate things: the Constitution (preamble + articles),
+// the Personal Mission Statement and TJP. #const is a menu of the three; each opens on its own.
+function constParts() {
   const parts = inFolder("const");
-  const doc = !!S.constDoc;
   const find = re => parts.find(p => re.test(p.title));
-  const pre = find(/^preamble/i), pms = find(/mission statement/i), tjp = find(/^tjp|philosophy/i);
-  const arts = parts.filter(p => /^article/i.test(p.title));
-  const others = parts.filter(p => ![pre, pms, tjp, ...arts].includes(p));
-  const full = p => p ? `<h3>${esc(p.title)}</h3>${constHTML(p.body)}` : "";
-  const fold = p => p ? `<details class="fold"><summary>${esc(p.title)}</summary>${constHTML(p.body)}</details>` : "";
-  const body = doc
-    ? [pre, ...arts, pms, tjp, ...others].map(full).join("")
-    : (pms ? `<section class="pms">${full(pms)}</section>` : "") +   // plain, like every other part (no blue card)
-      `<div style="height:14px"></div>` + [pre, ...arts, tjp, ...others].map(fold).join("");
+  const pms = find(/mission statement/i), tjp = find(/^tjp|philosophy/i);
+  const cons = parts.filter(p => p !== pms && p !== tjp);   // preamble, articles and anything else
+  return { parts, pms, tjp, cons };
+}
+const constBack = n => { const { pms, tjp } = constParts(); return n === pms ? "#const/pms" : n === tjp ? "#const/tjp" : "#const/c"; };
+function viewConst(which) {
+  const { parts, pms, tjp, cons } = constParts();
+  const backHome = APP === "jc" ? `<span style="width:8px"></span>` : `<a class="icon" href="#home" aria-label="Home">${I.back}</a>`;
+  const backMenu = `<a class="icon" href="#const" aria-label="Back">${I.back}</a>`;
+  if (which === "pms" || which === "tjp") {
+    const p = which === "pms" ? pms : tjp;
+    if (!p) return go("const");
+    app.innerHTML = `
+      <div class="bar">${backMenu}<h2>${esc(which === "pms" ? "Personal Mission Statement" : "The Juliyan Philosophy")}</h2><button class="icon" id="ce" aria-label="Edit">${I.edit}</button></div>
+      <div class="const"><h3 style="margin-top:4px">${esc(p.title)}</h3>${constHTML(p.body)}</div>`;
+    $("ce").onclick = () => go("note/" + p.id);
+    return;
+  }
+  if (which === "c") {
+    const doc = !!S.constDoc;
+    const full = p => `<h3>${esc(p.title)}</h3>${constHTML(p.body)}`;
+    const fold = p => `<details class="fold"><summary>${esc(p.title)}</summary>${constHTML(p.body)}</details>`;
+    const body = doc ? cons.map(full).join("") : cons.map(fold).join("");
+    app.innerHTML = `
+      <div class="bar">${backMenu}<h2>Constitution</h2><button class="icon" id="ce" aria-label="Edit">${I.edit}</button></div>
+      <div class="const">${body || `<p class="empty">No articles yet. Tap the pencil to write them.</p>`}</div>
+      <button class="btn line docbtn" id="dt">${doc ? "Back to the short view" : "Read as one document"}</button>`;
+    $("dt").onclick = () => { S.constDoc = !doc; viewConst("c"); window.scrollTo(0, 0); };
+    $("ce").onclick = () => {
+      sheet(`<h3>Edit a part</h3>` + cons.map(p => `<button class="opt" data-n="${p.id}">${I.edit}${esc(p.title)}</button>`).join("")
+        + (APP === "jc" ? "" : `<button class="opt" data-f>${I.folder}All parts · add a new one</button>`));
+      $("sheet").querySelectorAll("[data-n]").forEach(b => b.onclick = () => { closeAll(); go("note/" + b.dataset.n); });
+      const f = $("sheet").querySelector("[data-f]"); if (f) f.onclick = () => { closeAll(); go("folder/const"); };
+    };
+    return;
+  }
+  // the menu
+  const arts = cons.filter(p => /^article/i.test(p.title)).length;
+  // preview = the first real sentence (skips a short heading line like "Core Beliefs")
+  const first = p => p ? esc(p.body.trim().split(/\n+/).filter((l, k, a) => !(k === 0 && a.length > 1 && l.trim().length < 40 && !/[.!?]$/.test(l.trim()))).join(" ").replace(/\s+/g, " ").slice(0, 90)) : "Not written yet";
+  const item = (h, title, sub) => `<a class="tile wide slim" href="${h}" style="height:auto;min-height:88px">${I.scroll}<span><b>${esc(title)}</b><small style="white-space:normal">${sub}</small></span></a>`;
   app.innerHTML = `
-    <div class="bar">${APP === "jc" ? `<span style="width:8px"></span>` : `<a class="icon" href="#home" aria-label="Home">${I.back}</a>`}<h2>Juliyan Constitution</h2><button class="icon" id="ce" aria-label="Edit">${I.edit}</button></div>
-    <div class="const">${body || `<p class="empty">No parts yet. Tap the pencil to write them.</p>`}</div>
-    <button class="btn line docbtn" id="dt">${doc ? "Back to the short view" : "Read as one document"}</button>`;
-  $("dt").onclick = () => { S.constDoc = !doc; viewConst(); window.scrollTo(0, 0); };
-  $("ce").onclick = () => {
-    if (APP !== "jc") return go("folder/const");
-    sheet(`<h3>Edit a part</h3>` + parts.map(p => `<button class="opt" data-n="${p.id}">${I.edit}${esc(p.title)}</button>`).join(""));
-    $("sheet").querySelectorAll("[data-n]").forEach(b => b.onclick = () => { closeAll(); go("note/" + b.dataset.n); });
-  };
+    <div class="bar">${backHome}<h2>Juliyan Constitution</h2><span style="width:44px"></span></div>
+    <div class="grid" style="margin-top:8px">
+      ${item("#const/c", "Constitution", `Preamble · ${arts} article${arts === 1 ? "" : "s"}`)}
+      ${item("#const/pms", "Personal Mission Statement", first(pms))}
+      ${item("#const/tjp", "TJP · The Juliyan Philosophy", first(tjp))}
+    </div>`;
 }
 // My niche: one page that says what the channel is. It's a normal note (id "niche", in Making a video),
 // so it syncs and can be edited with the pencil. First time only, it starts from the text below.
@@ -664,11 +694,11 @@ function render() {
   const h = location.hash.slice(1) || "home";
   const [v, arg] = h.split("/");
   window.scrollTo(0, 0);
-  if (APP === "jc") return v === "note" ? viewNote(arg) : viewConst();
+  if (APP === "jc") return v === "note" ? viewNote(arg) : viewConst(v === "const" ? arg : undefined);
   if (v === "folder") viewFolder(arg || "mynotes");
   else if (v === "build") viewBuild(arg);
   else if (v === "note") viewNote(arg);
-  else if (v === "const") viewConst();
+  else if (v === "const") viewConst(arg);
   else if (v === "niche") viewNiche();
   else if (v === "data") viewData();
   else viewHome();
