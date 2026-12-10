@@ -6,6 +6,8 @@ const LINKS = {
   // Online each app has its own address (/Home/, /JC/, /Calendar/) so the phone can install all three.
   calendar: location.hostname.endsWith("github.io") ? "/Calendar/" : "calendar/",
   reproom: "https://juliyan2520-blip.github.io/RepRoom/",
+  // Books = the real Rep Room shelf (same data, Listen, pictures, recall), in books-only mode.
+  books: location.hostname.endsWith("github.io") ? "/RepRoom/?books=1" : "https://juliyan2520-blip.github.io/RepRoom/?books=1",
 };
 const COLORS = ["", "#FFD6D6", "#FFE3C2", "#FFF2A8", "#E6F5B5", "#C9F0CF", "#BFEDE6", "#C7E9FB", "#CFE0FF", "#DCD3FF", "#EFD3FA", "#FFD3EA", "#E5DED3"];
 const STRIP = ["", "#E5484D", "#F08C2E", "#E0B400", "#8BBF2A", "#2FA84F", "#16A394", "#1A9BD7", "#0571D3", "#6A55E0", "#B04FD6", "#E2539B", "#9C8B73"];
@@ -169,7 +171,8 @@ const CAL = {
   draw() { const el = document.getElementById("calnow"); if (el) el.textContent = this.line() || "Day · priorities · stats"; },
 };
 // Re-draw after a cloud change, but never under your fingers while you're typing a note.
-function refresh() { if (!/^#(note|build)\//.test(location.hash)) render(); }
+// (#books is skipped too: re-rendering would reload the Rep Room frame and lose his place)
+function refresh() { if (!/^#(note|build)\//.test(location.hash) && location.hash !== "#books") render(); }
 
 async function load() {
   DB = await idb();
@@ -219,14 +222,16 @@ function viewHome() {
     <span class="hand">${days[d.getDay()]}, ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}</span>
     <h1>Hey Juliyan</h1>
     <div class="grid">
-      <a class="tile wide" href="${LINKS.calendar}">${I.cal}<span><b>Calendar</b><small id="calnow">${esc(CAL.line() || "Day · priorities · stats")}</small></span></a>
-      <a class="tile wide blue" href="#niche">${I.target}<span><b>My niche</b><small>What I do · what goes inside · who I am on camera</small></span></a>
+      <a class="tile wide" href="#niche">${I.target}<span><b>My niche</b><small>What I do · what goes inside · who I am on camera</small></span></a>
       <a class="tile" href="#folder/make">${I.video}<span><b>Making a video</b><small>Idea · title · thumbnail · edit</small></span></a>
       <a class="tile" href="#folder/ideas">${I.bulb}<span><b>Video ideas</b><small>${n("ideas")} ideas · newest first</small></span></a>
       <a class="tile" href="#folder/mynotes">${I.note}<span><b>Notes</b><small>${live().length} notes · ${S.folders.length} folders</small></span></a>
-      <a class="tile" href="#const">${I.scroll}<span><b>Constitution</b><small>Juliyan Constitution</small></span></a>
-      <a class="tile" href="#folder/books">${I.shelf}<span><b>Books</b><small>${n("books")} books</small></span></a>
-      <a class="tile" href="#data">${I.shield}<span><b>Your data</b><small>${SYNC.on ? "Synced to your cloud" : SYNC.state === "out" ? "Sign in to sync" : "Backup"}</small></span></a>
+      <a class="tile" href="#books">${I.shelf}<span><b>Books</b><small>Read · listen · Rep Room shelf</small></span></a>
+    </div>
+    <div class="minor">
+      <a href="${LINKS.calendar}">${I.cal}<span>Calendar</span></a>
+      <a href="#const">${I.scroll}<span>Constitution</span></a>
+      <a href="#data">${I.shield}<span>Your data</span></a>
     </div>`;
 }
 
@@ -254,7 +259,8 @@ function viewFolder(id) {
   else if (id === "_bin") notes = S.notes.filter(n => n.deleted).sort((a, b) => b.updated - a.updated);
   else notes = inFolder(id);
   app.innerHTML = `
-    <div class="bar"><button class="icon" id="dr" aria-label="Folders">${I.menu}</button><h2>${esc(title)}</h2><a class="icon" href="#home" aria-label="Home">${I.home}</a></div>
+    <div class="bar"><button class="icon" id="dr" aria-label="Folders">${I.menu}</button><h2>${esc(title)}</h2><span style="width:44px"></span></div>
+    <a class="homefab" href="#home" aria-label="Home">${I.home}</a>
     <input class="search" id="q" type="search" placeholder="Search all notes" value="${esc(S.q)}" aria-label="Search all notes">
     ${id === "make" && !S.q ? `<div class="jobs"><p class="hand">I'm making the...</p><div>${JOBS.map(([t, l]) => `<button data-job="${t}">${l}</button>`).join("")}</div></div>` : ""}
     ${id === "_bin" && notes.length ? `<p class="muted">Tap a note to restore it or delete it forever.</p>` : ""}
@@ -637,6 +643,14 @@ async function viewNiche() {
     <div class="prose niche">${md(n.body)}</div>`;
   $("ne").onclick = () => go("note/" + NICHE_ID);
 }
+function viewBooks() {
+  app.innerHTML = `
+    <div class="bar"><a class="icon" href="#home" aria-label="Home">${I.back}</a><h2>Books</h2></div>
+    <iframe class="booksframe" id="bf" src="${LINKS.books}" title="Books" allow="autoplay"></iframe>`;
+  const f = $("bf");
+  const fit = () => { const top = $("app").querySelector(".bar").getBoundingClientRect().bottom + 4; f.style.top = top + "px"; f.style.height = (innerHeight - top) + "px"; };
+  fit(); window.onresize = () => { if (location.hash === "#books") fit(); };
+}
 function download(name, text, type) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name;
@@ -700,6 +714,7 @@ function render() {
   else if (v === "note") viewNote(arg);
   else if (v === "const") viewConst(arg);
   else if (v === "niche") viewNiche();
+  else if (v === "books") viewBooks();
   else if (v === "data") viewData();
   else viewHome();
 }

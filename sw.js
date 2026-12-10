@@ -3,7 +3,7 @@
 // Online, each app (Juliyan HQ /Home/, JC /JC/, Calendar /Calendar/) gets its own copy of this worker:
 // publish_home.py swaps the two lines below. All three share one site, so each one only ever
 // deletes its OWN old caches (same name before the "-"), never another app's.
-const C = "home-v8";
+const C = "home-v9";
 const SHELL = ["./", "index.html", "app.js", "app.css", "figs.js", "firebase-config.js", "manifest.webmanifest", "icon-192.png", "img/oldyoung.jpg"];
 const KIND = C.split("-")[0] + "-";
 self.addEventListener("install", e => {
