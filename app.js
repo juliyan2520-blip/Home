@@ -222,11 +222,11 @@ function viewHome() {
     <span class="hand">${days[d.getDay()]}, ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}</span>
     <h1>Hey Juliyan</h1>
     <div class="grid">
-      <a class="tile wide" href="#niche">${I.target}<span><b>My niche</b><small>What I do · what goes inside · who I am on camera</small></span></a>
-      <a class="tile" href="#folder/make">${I.video}<span><b>Making a video</b><small>Idea · title · thumbnail · edit</small></span></a>
-      <a class="tile" href="#folder/ideas">${I.bulb}<span><b>Video ideas</b><small>${n("ideas")} ideas · newest first</small></span></a>
-      <a class="tile" href="#folder/mynotes">${I.note}<span><b>Notes</b><small>${live().length} notes · ${S.folders.length} folders</small></span></a>
-      <a class="tile" href="#books">${I.shelf}<span><b>Books</b><small>Read · listen · Rep Room shelf</small></span></a>
+      <a class="tile wide ic-niche" href="#niche">${I.target}<span><b>My niche</b><small>What I do · what goes inside · who I am on camera</small></span></a>
+      <a class="tile ic-make" href="#folder/make">${I.video}<span><b>Making a video</b><small>Idea · title · thumbnail · edit</small></span></a>
+      <a class="tile ic-ideas" href="#folder/ideas">${I.bulb}<span><b>Video ideas</b><small>${n("ideas")} ideas · newest first</small></span></a>
+      <a class="tile ic-notes" href="#folder/mynotes">${I.note}<span><b>Notes</b><small>${live().length} notes · ${S.folders.length} folders</small></span></a>
+      <a class="tile ic-books" href="#books">${I.shelf}<span><b>Books</b><small>Read · listen · Rep Room shelf</small></span></a>
     </div>
     <div class="minor">
       <a href="${LINKS.calendar}">${I.cal}<span>Calendar</span></a>
