@@ -484,19 +484,25 @@ function viewNote(id) {
 }
 
 // ---------------- script builder: a lighter version of his Notion video template ----------------
-// Same order as Notion (title, thumbnail, concept, Act I/II/III, shot list); his guides shrink to one grey line each.
+// Same order as Notion (title, thumbnail, concept, Act I/II/III, shot list).
+// 2026-12-12 his feedback: the Act I/II/III boxes split the script apart, he couldn't tell his words from
+// the template's, and he couldn't read it in one go. Now: the script is ONE sheet (no act boxes), his words
+// are big and dark, template text is small grey (guides only show while a part is empty), and a Read tab
+// shows just his script top to bottom.
+// [section, key, label, guide, tag]: tag = the act + timing, shown faint on the right of the label.
 const PLAN = [
-  ["Packaging", "titles", "Title options", "One per line. Which one would you click?"],
-  ["Packaging", "thumb", "Thumbnail", "At 1/10th size on a phone, would you stop scrolling? Is the curiosity big enough? What's the information gap?"],
-  ["Packaging", "concept", "Concept", "What the video is really about. Inspiration, research, the creative vision."],
-  ["Act I · Setup (20%)", "hook", "Confirm the click (0-7 s)", "Prove they clicked the right video. Give some instant value."],
-  ["Act I · Setup (20%)", "why", "Establish the video + me (7-45 s)", "The journey and why you're the one showing it. Keep it tight."],
-  ["Act I · Setup (20%)", "rehook", "Re-hook + open loop (45-90 s)", "Unexpected stat, claim or tease. Opens a new question."],
-  ["Act II · The content (60%)", "body", "The points", "Problem → solution → next point. A midpoint shift halfway. Build up before the payoff."],
-  ["Act III · The close (20%)", "payoff", "Payoff", "The best point goes last: the most surprising, personal or counterintuitive."],
-  ["Act III · The close (20%)", "cta", "Call to action", "Lead into another video (ideally a longer one) or the Discord."],
-  ["Filming", "shots", "Shot list", "One shot per line."],
+  ["pack", "titles", "Title options", "One per line. Which one would you click?", ""],
+  ["pack", "thumb", "Thumbnail", "At 1/10th size on a phone, would you stop scrolling? Is the curiosity big enough? What's the information gap?", ""],
+  ["pack", "concept", "Concept", "What the video is really about. Inspiration, research, the creative vision.", ""],
+  ["script", "hook", "Confirm the click", "Prove they clicked the right video. Give some instant value.", "Act I · 0-7 s"],
+  ["script", "why", "Establish the video + me", "The journey and why you're the one showing it. Keep it tight.", "Act I · 7-45 s"],
+  ["script", "rehook", "Re-hook + open loop", "Unexpected stat, claim or tease. Opens a new question.", "Act I · 45-90 s"],
+  ["script", "body", "The points", "Problem → solution → next point. A midpoint shift halfway. Build up before the payoff.", "Act II · 60%"],
+  ["script", "payoff", "Payoff", "The best point goes last: the most surprising, personal or counterintuitive.", "Act III"],
+  ["script", "cta", "Call to action", "Lead into another video (ideally a longer one) or the Discord.", "Act III"],
+  ["shots", "shots", "Shot list", "One shot per line.", ""],
 ];
+const SECTIONS = { pack: "Packaging", script: "Script", shots: "Filming" };
 const RULES = [
   ["Problem → Solution Rhythm", "The viewer should never feel done."],
   ["One Honest Promise", "The video does one thing. Simple idea being delivered. Not a bunch of unrelated topics."],
@@ -508,29 +514,72 @@ const RULES = [
   ["My Vibe", "Fresh, clean aesthetic. Authentic, personal. Practical, honest, simple. 75% value (how to be attractive), 25% personality (personal experiences, cinematic stuff, humor)."],
 ];
 const planCount = n => PLAN.filter(p => n.plan && (n.plan[p[1]] || "").trim()).length;
+// The script parts in order, only the ones he has written.
+const scriptParts = n => PLAN.filter(p => p[0] === "script" && (n.plan[p[1]] || "").trim());
+const scriptWords = n => scriptParts(n).reduce((w, p) => w + n.plan[p[1]].trim().split(/\s+/).length, 0);
+let buildMode = localStorage.getItem("buildMode") || "write";
 function viewBuild(id) {
   const n = S.notes.find(x => x.id === id);
   if (!n) return go("folder/ideas");
   n.plan = n.plan || {};
-  let group = "", html = "";
-  for (const [g, key, label, hint] of PLAN) {
-    if (g !== group) { html += `<p class="pg">${esc(g)}</p>`; group = g; }
-    html += `<label class="pf"><b>${esc(label)}</b><small>${esc(hint)}</small><textarea data-k="${key}" rows="1" placeholder="Tap to write">${esc(n.plan[key] || "")}</textarea></label>`;
-  }
+  const tabs = `<div class="bmode" role="tablist">
+      <button role="tab" data-m="write" aria-selected="${buildMode === "write"}">Write</button>
+      <button role="tab" data-m="read" aria-selected="${buildMode === "read"}">Read the script</button></div>`;
   app.innerHTML = `
     <div class="bar"><a class="icon" href="#note/${n.id}" aria-label="Back">${I.back}</a><h2 style="font-size:15px;font-weight:600">Script builder</h2><span class="muted" id="pc" style="padding-right:8px"></span></div>
     <h1 class="bk-title" style="font-size:22px">${esc(n.title || "Untitled idea")}</h1>
-    <details class="rules"><summary>Script writing rules</summary>${RULES.map(([t, d], k) => `<p><b>${k + 1}. ${esc(t)}</b><br>${esc(d)}</p>`).join("")}</details>
-    ${html}
-    <div class="saved" id="sv">Saved</div>`;
-  const sv = $("sv"), pc = $("pc");
-  const count = () => { pc.textContent = `${planCount(n)} of ${PLAN.length}`; };
-  const fit = t => { t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px"; };
-  let tm; count();
-  app.querySelectorAll("textarea[data-k]").forEach(t => {
-    fit(t);
-    t.oninput = () => { fit(t); n.plan[t.dataset.k] = t.value; sv.textContent = "Saving..."; clearTimeout(tm); tm = setTimeout(async () => { await saveNote(n); sv.textContent = "Saved"; count(); }, 400); };
+    ${tabs}
+    <div id="bbody"></div>`;
+  app.querySelectorAll(".bmode button").forEach(b => b.onclick = () => {
+    buildMode = b.dataset.m; localStorage.setItem("buildMode", buildMode);
+    app.querySelectorAll(".bmode button").forEach(x => x.setAttribute("aria-selected", x === b));
+    draw();
   });
+  const pc = $("pc");
+  const count = () => { pc.textContent = `${planCount(n)} of ${PLAN.length}`; };
+  count();
+  const draw = () => (buildMode === "read" ? drawRead : drawWrite)();
+
+  // Write: three sheets (Packaging / Script / Filming). Inside a sheet the parts run on with a thin line
+  // between them. The label row is template text (small, grey); the textarea under it is only his words.
+  function drawWrite() {
+    let html = "";
+    for (const sec of Object.keys(SECTIONS)) {
+      html += `<p class="pg">${SECTIONS[sec]}</p><div class="sheet-w">`;
+      for (const [s, key, label, hint, tag] of PLAN.filter(p => p[0] === sec)) {
+        html += `<label class="bp"><span class="bl"><span>${esc(label)}</span>${tag ? `<i>${esc(tag)}</i>` : ""}</span>
+          <textarea data-k="${key}" rows="1" placeholder="${esc(hint)}">${esc(n.plan[key] || "")}</textarea></label>`;
+      }
+      html += `</div>`;
+      if (sec === "pack") html += `<details class="rules"><summary>Script writing rules</summary>${RULES.map(([t, d], k) => `<p><b>${k + 1}. ${esc(t)}</b><br>${esc(d)}</p>`).join("")}</details>`;
+    }
+    $("bbody").innerHTML = html + `<div class="saved" id="sv">Saved</div>`;
+    const sv = $("sv");
+    const fit = t => { t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px"; };
+    let tm;
+    $("bbody").querySelectorAll("textarea[data-k]").forEach(t => {
+      fit(t);
+      t.oninput = () => { fit(t); n.plan[t.dataset.k] = t.value; sv.textContent = "Saving..."; clearTimeout(tm); tm = setTimeout(async () => { await saveNote(n); sv.textContent = "Saved"; count(); }, 400); };
+    });
+  }
+
+  // Read: only his script, hook to call to action, as one piece. Each part keeps a tiny grey name
+  // so he knows where he is; empty parts are skipped. Words + rough talking time (about 150 words a minute).
+  function drawRead() {
+    const parts = scriptParts(n);
+    if (!parts.length) { $("bbody").innerHTML = `<div class="empty">No script yet.<br>Write it in the Write tab and it shows up here as one piece.</div>`; return; }
+    const w = scriptWords(n), min = Math.max(1, Math.round(w / 150));
+    const missing = PLAN.filter(p => p[0] === "script" && !(n.plan[p[1]] || "").trim()).map(p => p[2]);
+    $("bbody").innerHTML = `
+      <div class="rmeta"><span>${w} words · about ${min} min talking</span><button class="btn line" id="cp">Copy</button></div>
+      <article class="rscript">${parts.map(([, key, label]) =>
+        `<section><span class="rl">${esc(label)}</span>${n.plan[key].trim().split(/\n\s*\n/).map(p => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`).join("")}</section>`).join("")}</article>
+      ${missing.length ? `<p class="muted" style="margin-top:12px">Not written yet: ${missing.map(esc).join(", ")}</p>` : ""}`;
+    $("cp").onclick = async () => {
+      try { await navigator.clipboard.writeText(parts.map(p => n.plan[p[1]].trim()).join("\n\n")); toast("Script copied"); } catch (e) { toast("Couldn't copy"); }
+    };
+  }
+  draw();
 }
 
 // Constitution text: section titles bold and a bit bigger, sitting right on their text;
