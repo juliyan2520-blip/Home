@@ -18,6 +18,20 @@ const APP = document.documentElement.dataset.app || "home";
 const BASE = document.documentElement.dataset.base ?? (APP === "home" ? "" : "../");
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+// Grow a textarea to fit its text WITHOUT the page jumping (2026-12-13 his bug: typing made the screen
+// bounce up and down). The old fit set height "auto" first: the box collapsed, the page got shorter, the
+// browser pulled the scroll up, then the box grew back. New: browsers with CSS field-sizing grow it
+// themselves (see app.css); otherwise the page is held at its height while we measure and the scroll is put back.
+const FIELD_SIZING = !!(window.CSS && CSS.supports && CSS.supports("field-sizing", "content"));
+function fitArea(t, extra = 0) {
+  if (FIELD_SIZING) return;
+  const y = window.scrollY, root = document.documentElement, keep = root.style.minHeight;
+  root.style.minHeight = root.scrollHeight + "px";
+  t.style.height = "auto";
+  t.style.height = t.scrollHeight + extra + "px";
+  root.style.minHeight = keep;
+  if (window.scrollY !== y) window.scrollTo(0, y);
+}
 const I = {
   menu:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
   back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
@@ -473,7 +487,7 @@ function viewNote(id) {
   if ($("sb")) $("sb").onclick = () => go("build/" + n.id);
   if (n.folder === "books" && !n.deleted) $("bk").onclick = e => { e.preventDefault(); clearTimeout(tm); if (n.title !== et.value || n.body !== eb.value) { n.title = et.value; n.body = eb.value; saveNote(n); } S.editBook = null; viewBook(n); window.scrollTo(0, 0); };
   const et = $("et"), eb = $("eb"), sv = $("sv");
-  const fit = () => { eb.style.height = "auto"; eb.style.height = eb.scrollHeight + "px"; };
+  const fit = () => fitArea(eb);
   fit();
   let tm;
   const changed = () => { sv.textContent = "Saving..."; clearTimeout(tm); tm = setTimeout(async () => { n.title = et.value; n.body = eb.value; await saveNote(n); sv.textContent = "Saved"; }, 400); };
@@ -555,7 +569,7 @@ function viewBuild(id) {
     }
     $("bbody").innerHTML = html + `<div class="saved" id="sv">Saved</div>`;
     const sv = $("sv");
-    const fit = t => { t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px"; };
+    const fit = t => fitArea(t, 2);
     let tm;
     $("bbody").querySelectorAll("textarea[data-k]").forEach(t => {
       fit(t);

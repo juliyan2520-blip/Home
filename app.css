@@ -179,6 +179,8 @@ details.fold .txt{padding:0 2px 16px}
 .bl i{font-style:normal;font-weight:600;letter-spacing:0;text-transform:none;white-space:nowrap}
 .bp textarea{width:100%;border:0;background:transparent;font:17px/1.55 var(--f);color:var(--ink);resize:none;padding:0;overflow:hidden;min-height:27px;display:block}
 .bp textarea:focus{outline:none}
+/* Text boxes grow with the text, done by the browser so typing never makes the page jump (fitArea in app.js is the fallback). */
+@supports (field-sizing:content){.ed-body,.bp textarea,.pf textarea{field-sizing:content}}
 .bp textarea::placeholder{color:#B5AEA6;font-size:14.5px;font-style:italic}
 .rmeta{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:14px 2px 8px;font-size:13.5px;color:var(--soft)}
 .rmeta .btn{min-height:36px;padding:0 14px;font-size:14px}
