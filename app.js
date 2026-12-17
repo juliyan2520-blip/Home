@@ -6,8 +6,8 @@ const LINKS = {
   // Online each app has its own address (/Home/, /JC/, /Calendar/) so the phone can install all three.
   calendar: location.hostname.endsWith("github.io") ? "/Calendar/" : "calendar/",
   reproom: "https://juliyan2520-blip.github.io/RepRoom/",
-  // Books = the real Rep Room shelf (same data, Listen, pictures, recall), in books-only mode.
-  books: location.hostname.endsWith("github.io") ? "/RepRoom/?books=1" : "https://juliyan2520-blip.github.io/RepRoom/?books=1",
+  // Books = the Books app (tools/books, 2026-12-17): Rep Room's shelf as its own app, same progress on github.io.
+  books: location.hostname.endsWith("github.io") ? "/Books/" : "https://juliyan2520-blip.github.io/Books/",
 };
 const COLORS = ["", "#FFD6D6", "#FFE3C2", "#FFF2A8", "#E6F5B5", "#C9F0CF", "#BFEDE6", "#C7E9FB", "#CFE0FF", "#DCD3FF", "#EFD3FA", "#FFD3EA", "#E5DED3"];
 const STRIP = ["", "#E5484D", "#F08C2E", "#E0B400", "#8BBF2A", "#2FA84F", "#16A394", "#1A9BD7", "#0571D3", "#6A55E0", "#B04FD6", "#E2539B", "#9C8B73"];
@@ -250,7 +250,7 @@ function viewHome() {
       <a class="tile ic-make" href="#folder/make">${I.video}<span><b>Making a video</b><small>Idea · title · thumbnail · edit</small></span></a>
       <a class="tile ic-ideas" href="#folder/ideas">${I.bulb}<span><b>Video ideas</b><small>${n("ideas")} ideas · newest first</small></span></a>
       <a class="tile ic-notes" href="#folder/mynotes">${I.note}<span><b>Notes</b><small>${live().length} notes · ${S.folders.length} folders</small></span></a>
-      <a class="tile ic-books" href="#books">${I.shelf}<span><b>Books</b><small>Read · listen · Rep Room shelf</small></span></a>
+      <a class="tile ic-books" href="#books">${I.shelf}<span><b>Books</b><small>Read · listen · brain dump</small></span></a>
     </div>
     <div class="minor">
       <a href="${LINKS.calendar}">${I.cal}<span>Calendar</span></a>
