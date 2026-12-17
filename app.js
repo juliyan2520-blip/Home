@@ -90,7 +90,8 @@ const saveFolder = f => { f.updated = Date.now(); SYNC.push("folders", f); retur
 const mine = n => APP !== "ideas" || IDEA_FOLDERS.includes(n.folder);
 const live = () => S.notes.filter(n => !n.deleted && mine(n));
 const inFolder = id => live().filter(n => n.folder === id).sort((a, b) => a.order - b.order);
-const folderName = id => (S.folders.find(f => f.id === id) || {}).name || "My Notes";
+// Fallback names for before the folders have come down from the cloud (a fresh phone opening Video ideas first).
+const folderName = id => (S.folders.find(f => f.id === id) || {}).name || { ideas: "Video ideas", other: "Other channels' ideas" }[id] || "My Notes";
 
 // ---------------- cloud sync (Firebase: Google sign-in + Firestore users/<uid>/notes|folders) ----------------
 // Every device keeps its own full copy (IndexedDB). The cloud copy is merged in note by note: the newer
