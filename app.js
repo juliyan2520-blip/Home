@@ -12,8 +12,15 @@ const LINKS = {
 const COLORS = ["", "#FFD6D6", "#FFE3C2", "#FFF2A8", "#E6F5B5", "#C9F0CF", "#BFEDE6", "#C7E9FB", "#CFE0FF", "#DCD3FF", "#EFD3FA", "#FFD3EA", "#E5DED3"];
 const STRIP = ["", "#E5484D", "#F08C2E", "#E0B400", "#8BBF2A", "#2FA84F", "#16A394", "#1A9BD7", "#0571D3", "#6A55E0", "#B04FD6", "#E2539B", "#9C8B73"];
 const JOBS = [["P2","Idea"],["P3","Title"],["P4","Thumbnail"],["P5","Script"],["P6","Intro"],["P9","Edit"],["P10","Upload"],["P0","Core rules"]];
-// Which app this page is: the Home app, or JC (the constitution on its own, in /jc/).
+// Which app this page is: the Home app, JC (the constitution on its own, in /jc/), or (2026-12-17) Notes (/notes/)
+// and Video ideas (/ideas/): the HQ Notes and Video ideas tiles as their own phone apps. All of them share one
+// device storage + one cloud, so a note written in one shows up in the others.
 const APP = document.documentElement.dataset.app || "home";
+// Notes and Video ideas open straight on their folder; "home" in those apps means that folder.
+const START = { notes: "mynotes", ideas: "ideas" }[APP];
+// The Video ideas app only shows these folders (search, Starred and Recycle Bin too).
+const IDEA_FOLDERS = ["ideas", "other"];
+const HQ_URL = location.hostname.endsWith("github.io") ? "/Home/" : "../";
 // Where the shared files are: "" online (each app has its own copy), "../" for jc/ on the laptop.
 const BASE = document.documentElement.dataset.base ?? (APP === "home" ? "" : "../");
 const $ = id => document.getElementById(id);
@@ -79,7 +86,9 @@ const S = { notes: [], folders: [], meta: {}, folder: "mynotes", q: "", job: nul
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const saveNote = n => { n.updated = Date.now(); SYNC.push("notes", n); return put("notes", n); };
 const saveFolder = f => { f.updated = Date.now(); SYNC.push("folders", f); return put("folders", f); };
-const live = () => S.notes.filter(n => !n.deleted);
+// In the Video ideas app, "all notes" means only the idea folders.
+const mine = n => APP !== "ideas" || IDEA_FOLDERS.includes(n.folder);
+const live = () => S.notes.filter(n => !n.deleted && mine(n));
 const inFolder = id => live().filter(n => n.folder === id).sort((a, b) => a.order - b.order);
 const folderName = id => (S.folders.find(f => f.id === id) || {}).name || "My Notes";
 
@@ -270,12 +279,13 @@ function viewFolder(id) {
     const q = S.q.toLowerCase();
     notes = live().filter(n => (n.title + "\n" + n.body + "\n" + Object.values(n.plan || {}).join("\n")).toLowerCase().includes(q));
   } else if (id === "_star") notes = live().filter(n => n.star);
-  else if (id === "_bin") notes = S.notes.filter(n => n.deleted).sort((a, b) => b.updated - a.updated);
+  else if (id === "_bin") notes = S.notes.filter(n => n.deleted && mine(n)).sort((a, b) => b.updated - a.updated);
   else notes = inFolder(id);
+  const ph = APP === "ideas" ? "Search ideas" : "Search all notes";
   app.innerHTML = `
     <div class="bar"><button class="icon" id="dr" aria-label="Folders">${I.menu}</button><h2>${esc(title)}</h2><span style="width:44px"></span></div>
-    <a class="homefab" href="#home" aria-label="Home">${I.home}</a>
-    <input class="search" id="q" type="search" placeholder="Search all notes" value="${esc(S.q)}" aria-label="Search all notes">
+    ${START ? "" : `<a class="homefab" href="#home" aria-label="Home">${I.home}</a>`}
+    <input class="search" id="q" type="search" placeholder="${ph}" value="${esc(S.q)}" aria-label="${ph}">
     ${id === "make" && !S.q ? `<div class="jobs"><p class="hand">I'm making the...</p><div>${JOBS.map(([t, l]) => `<button data-job="${t}">${l}</button>`).join("")}</div></div>` : ""}
     ${id === "_bin" && notes.length ? `<p class="muted">Tap a note to restore it or delete it forever.</p>` : ""}
     <div class="list" id="list">${notes.map(n => rowHTML(n, !!S.q)).join("") || `<p class="empty">${S.q ? "Nothing found." : id === "_bin" ? "Recycle Bin is empty." : "No notes yet. Tap + to write one."}</p>`}</div>
@@ -284,7 +294,7 @@ function viewFolder(id) {
   const q = $("q");
   q.oninput = () => { S.q = q.value; const pos = q.selectionStart; viewFolder(id); const nq = $("q"); nq.focus(); nq.setSelectionRange(pos, pos); };
   if ($("fab")) $("fab").onclick = async () => {
-    const fid = id.startsWith("_") ? "mynotes" : id;
+    const fid = id.startsWith("_") ? (START || "mynotes") : id;
     for (const n of inFolder(fid)) { n.order += 1; await saveNote(n); }
     const n = { id: uid(), folder: fid, title: "", body: "", color: "", star: id === "_star", done: false, order: 0, updated: Date.now(), deleted: false };
     S.notes.push(n); await saveNote(n); go("note/" + n.id);
@@ -376,16 +386,20 @@ function binMenu(n) {
 
 function openDrawer() {
   const cnt = id => inFolder(id).length;
-  const fs = S.folders.sort((a, b) => a.order - b.order);
-  $("drawer").innerHTML = `<h2>Folders</h2>
+  const fs = S.folders.sort((a, b) => a.order - b.order).filter(f => APP !== "ideas" || IDEA_FOLDERS.includes(f.id));
+  // Notes / Video ideas apps: no HQ home screen here, so the bottom of the drawer is Your data (sign-in, backups) + a link to HQ.
+  const foot = START
+    ? `<button class="dl" data-h="data">${I.shield}<span>Your data</span></button><a class="dl" href="${HQ_URL}">${I.home}<span>Open Juliyan HQ</span></a>`
+    : `<button class="dl" data-h="home">${I.home}<span>Home</span></button>`;
+  $("drawer").innerHTML = `<h2>${APP === "ideas" ? "Video ideas" : "Folders"}</h2>
     ${fs.map(f => `<button class="dl${S.folder === f.id && !S.q ? " on" : ""}" data-f="${f.id}">${I.folder}<span>${esc(f.name)}</span><span class="n">${cnt(f.id)}</span></button>`).join("")}
-    <button class="dl" id="nf">${I.plus}<span>New folder</span></button>
+    ${APP === "ideas" ? "" : `<button class="dl" id="nf">${I.plus}<span>New folder</span></button>`}
     <div class="sep"></div>
     <button class="dl${S.folder === "_star" ? " on" : ""}" data-f="_star">${I.starO}<span>Starred</span><span class="n">${live().filter(n => n.star).length}</span></button>
-    <button class="dl${S.folder === "_bin" ? " on" : ""}" data-f="_bin">${I.trash}<span>Recycle Bin</span><span class="n">${S.notes.filter(n => n.deleted).length}</span></button>
+    <button class="dl${S.folder === "_bin" ? " on" : ""}" data-f="_bin">${I.trash}<span>Recycle Bin</span><span class="n">${S.notes.filter(n => n.deleted && mine(n)).length}</span></button>
     <div class="sep"></div>
-    <button class="dl" data-h="home">${I.home}<span>Home</span></button>
-    <p class="muted" style="padding:10px 12px">Hold a folder to rename or delete it.</p>`;
+    ${foot}
+    <p class="muted" style="padding:10px 12px">Hold a folder to rename${APP === "ideas" ? " it" : " or delete it"}.</p>`;
   $("drawer").classList.add("on"); $("shade").classList.add("on");
   $("drawer").querySelectorAll("[data-f]").forEach(b => {
     let t, long = false;
@@ -394,8 +408,8 @@ function openDrawer() {
     b.oncontextmenu = e => e.preventDefault();
     b.onclick = () => { if (long) return; S.q = ""; closeAll(); go("folder/" + b.dataset.f); };
   });
-  $("drawer").querySelector("[data-h]").onclick = () => { closeAll(); go("home"); };
-  $("nf").onclick = async () => {
+  $("drawer").querySelector("[data-h]").onclick = e => { closeAll(); go(e.currentTarget.dataset.h); };
+  if ($("nf")) $("nf").onclick = async () => {
     const name = await dialog({ title: "New folder", input: "", ok: "Create" });
     if (!name) return;
     const f = { id: uid(), name, order: S.folders.length }; S.folders.push(f); await saveFolder(f); closeAll(); go("folder/" + f.id);
@@ -404,7 +418,7 @@ function openDrawer() {
 async function folderMenu(id) {
   const f = S.folders.find(x => x.id === id);
   closeAll();
-  sheet(`<h3>${esc(f.name)}</h3><button class="opt" data-a="ren">${I.edit}Rename</button>${id === "mynotes" ? "" : `<button class="opt red" data-a="del">${I.trash}Delete folder</button>`}`);
+  sheet(`<h3>${esc(f.name)}</h3><button class="opt" data-a="ren">${I.edit}Rename</button>${id === "mynotes" || APP === "ideas" ? "" : `<button class="opt red" data-a="del">${I.trash}Delete folder</button>`}`);
   $("sheet").querySelectorAll("[data-a]").forEach(b => b.onclick = async () => {
     closeAll();
     if (b.dataset.a === "ren") { const name = await dialog({ title: "Rename folder", input: f.name, ok: "Save" }); if (name) { f.name = name; await saveFolder(f); } }
@@ -720,7 +734,7 @@ function download(name, text, type) {
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
 }
 function viewData() {
-  const n = live().length, bin = S.notes.filter(x => x.deleted).length;
+  const n = S.notes.filter(x => !x.deleted).length, bin = S.notes.filter(x => x.deleted).length;   // the whole notebook, in every app
   const lastB = S.meta.lastBackup ? new Date(S.meta.lastBackup).toLocaleString() : "never";
   app.innerHTML = `
     <div class="bar"><a class="icon" href="#home" aria-label="Home">${I.back}</a><h2>Your data</h2></div>
@@ -744,7 +758,7 @@ function viewData() {
   $("bk").onclick = async () => { download(`home-notes-backup-${day}.json`, JSON.stringify({ version: 1, made: Date.now(), folders: S.folders, notes: S.notes }, null, 1), "application/json"); await stamp(); };
   $("tx").onclick = async () => {
     const fs = S.folders.sort((a, b) => a.order - b.order);
-    const txt = fs.map(f => `######## ${f.name} ########\n\n` + inFolder(f.id).map(n => `=== ${n.title || "Untitled"}${n.star ? " ★" : ""} ===\n${n.body}`).join("\n\n")).join("\n\n\n");
+    const txt = fs.map(f => `######## ${f.name} ########\n\n` + S.notes.filter(n => !n.deleted && n.folder === f.id).sort((a, b) => a.order - b.order).map(n => `=== ${n.title || "Untitled"}${n.star ? " ★" : ""} ===\n${n.body}`).join("\n\n")).join("\n\n\n");
     download(`home-notes-${day}.txt`, txt, "text/plain"); await stamp();
   };
   $("rs").onclick = () => $("file").click();
@@ -772,7 +786,8 @@ function render() {
   const [v, arg] = h.split("/");
   window.scrollTo(0, 0);
   if (APP === "jc") return v === "note" ? viewNote(arg) : viewConst(v === "const" ? arg : undefined);
-  if (v === "folder") viewFolder(arg || "mynotes");
+  if (START && (v === "home" || v === "niche" || v === "books")) return viewFolder(START);   // no home grid in the Notes / Video ideas apps
+  if (v === "folder") viewFolder(arg || START || "mynotes");
   else if (v === "build") viewBuild(arg);
   else if (v === "note") viewNote(arg);
   else if (v === "const") viewConst(arg);
